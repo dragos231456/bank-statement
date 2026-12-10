@@ -29,7 +29,7 @@ samples/
 statements/
 data/
 exports/
-server/test/private/
+core/test/private/
 
 # Databases (the app keeps nothing on disk any more, but old copies may exist)
 *.db
@@ -52,3 +52,6 @@ personal.json
 .env.*
 CLAUDE.local.md
 .claude/settings.local.json
+
+# Vercel CLI link
+.vercel/

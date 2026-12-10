@@ -168,7 +168,7 @@ describe('importing CSV', () => {
   let db: Db;
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spend-csv-'));
-    db = openDb(':memory:');
+    db = openDb();
     seedCategories(db);
   });
   afterEach(() => {

@@ -1,4 +1,9 @@
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs';
+
+/** In the browser pdfjs reads PDFs in a worker: pass the URL of pdfjs-dist's legacy/build/pdf.worker.min.mjs. */
+export function setPdfWorker(src: string) {
+  GlobalWorkerOptions.workerSrc = src;
+}
 
 /** One text item placed on the page. Coordinates are in PDF points, y grows downwards. */
 export interface TextItem {

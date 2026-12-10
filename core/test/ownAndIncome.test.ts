@@ -116,8 +116,8 @@ describe('importing two accounts of one person', () => {
     transactions: transactions.map((t, i) => ({ date: '2026-03-02', description: '', kind: 'other', amountMinor: 0, feeMinor: 0, balanceAfterMinor: null, externalId: `${bank}-${i}`, details: {}, flag: null, ...t })),
   });
 
-  it('ignores both sides of a top-up, lets the user undo it, and keeps everything else', async () => {
-    const db = openDb(':memory:');
+  it('finds a top-up between the accounts: counted by default, left out with the switch, undone by the user', async () => {
+    const db = openDb();
     seedCategories(db);
     await importParsed(db, 'a.pdf', 'sha-a', [statement('Alpha Bank', 'POP ION', [
       { kind: 'card_payment', amountMinor: -100000, description: 'Beta', details: { to: 'BETA Dublin, IE' } },
@@ -127,14 +127,31 @@ describe('importing two accounts of one person', () => {
     const r = await importParsed(db, 'b.pdf', 'sha-b', [statement('Beta', 'Ion Pop', [{ kind: 'topup', amountMinor: 100000, description: 'Apple Pay top-up by *1', date: '2026-03-01' }])], noNetwork);
     expect(r.ownTransfersFound).toBe(1);
 
+    // Everything in the statements counts by default: the money sent to the other account is in its own category.
     let a = analytics(loadState(db));
-    expect(a.totalMinor).toBe(4550); // only Lidl
+    expect(a.totalMinor).toBe(104550);
+    const ownCat = loadState(db).categories.find((c) => c.slug === 'own-accounts')!.id;
+    expect(a.byCategory.find((c) => c.categoryId === ownCat)?.totalMinor).toBe(100000);
     expect(a.income).toMatchObject({ totalMinor: 600000, count: 1 });
-    const rows = transactionsList(loadState(db), {}).rows;
+    let rows = transactionsList(loadState(db), {}).rows;
     const beta = rows.find((t) => t.description === 'Beta')!;
-    expect(beta.ownTransfer).toEqual({ pairId: expect.any(Number), account: 'Beta RON' });
+    expect(beta.ownTransfer).toEqual({ pairId: expect.any(Number), account: 'Beta RON', counted: true });
+    expect(beta.countedMinor).toBe(100000);
     expect(rows.find((t) => t.description.startsWith('Transfer from ACME'))).toMatchObject({ income: true, canBeIncome: true });
 
+    // The user can exclude one row like any other...
+    db.prepare('UPDATE transactions SET excluded_override = 1 WHERE id = ?').run(beta.id);
+    expect(analytics(loadState(db)).totalMinor).toBe(4550);
+    db.prepare('UPDATE transactions SET excluded_override = NULL WHERE id = ?').run(beta.id);
+
+    // ...or leave all moves between their accounts out, on both ends.
+    setSetting(db, 'count_own_transfers', '0');
+    a = analytics(loadState(db));
+    expect(a.totalMinor).toBe(4550); // only Lidl
+    rows = transactionsList(loadState(db), {}).rows;
+    expect(rows.find((t) => t.id === beta.id)).toMatchObject({ ownTransfer: { counted: false }, countedMinor: null });
+
+    // "Not a move between my accounts": an ordinary row again, counted whatever the switch says.
     expect(dismissOwnPair(db, beta.id)).toBe(true);
     a = analytics(loadState(db));
     expect(a.totalMinor).toBe(104550);

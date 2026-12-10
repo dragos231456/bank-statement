@@ -4,6 +4,7 @@ import { getSetting } from '../db';
 import { shiftDate } from '../fx/rates';
 import type { TxDetails, TxKind } from '../import/types';
 import { canBeIncome, findIncome, incomeKeywords } from './income';
+import { ownTransfersCounted } from '../transfers/ownTransfers';
 import { computeSpend, type EffGroup, type EffMerchant, type EffTx, ownAmount, type SpendItem } from './effective';
 
 export interface Category {
@@ -59,10 +60,12 @@ export function loadState(db: Db) {
 
   const ctx = buildCategoryContext(categories, rules);
   const merchants = new Map(merchantRows.map((m) => [m.id, m]));
-  // A move between the user's own accounts (paired, or with a destination marked as their own account) is never spending or income.
+  // A move between the user's own accounts counts like any other row unless the user turned that off; a destination
+  // marked as their own account never counts. Left out, such a row is `internal`: never spending or income.
+  const countOwnTransfers = ownTransfersCounted(db);
   for (const t of txs) {
     t.rawKind = t.kind;
-    if (t.ownPairId !== null || merchants.get(t.merchantId)?.ownAccount === 1) t.kind = 'internal';
+    if ((t.ownPairId !== null && !countOwnTransfers) || merchants.get(t.merchantId)?.ownAccount === 1) t.kind = 'internal';
   }
   const effMerchants = new Map<number, EffMerchant>(merchantRows.map((m) => [m.id, { id: m.id, categoryId: m.categoryId, excluded: m.excluded === 1 }]));
 
@@ -77,6 +80,9 @@ export function loadState(db: Db) {
   const activeGroups: EffGroup[] = [...groups.values()].filter((g) => g.status === 'active');
 
   const ruleCat = (merchantId: number, kind: TxKind) => ruleCategory(ctx, merchants.get(merchantId)?.key ?? '', kind);
+  // A counted move between own accounts goes to its own category, not to the destination's rules.
+  const ownAccountsId = ctx.slugToId.get('own-accounts') ?? ctx.uncategorizedId;
+  const autoCat = (t: { merchantId: number; kind: TxKind; ownPairId: number | null }) => (t.ownPairId !== null ? ownAccountsId : ruleCat(t.merchantId, t.kind));
   const netPersonTransfers = getSetting(db, 'net_person_transfers') === '1';
   const payerIncome = new Map(merchantRows.filter((m) => m.income !== null).map((m) => [m.id, m.income === 1]));
   const incomeTxIds = findIncome(
@@ -84,13 +90,13 @@ export function loadState(db: Db) {
     incomeKeywords(db),
     payerIncome,
   );
-  const spend = computeSpend(txs, effMerchants, activeGroups, (tx) => ruleCat(tx.merchantId, tx.kind), { netPersonTransfers, incomeTxIds });
+  const spend = computeSpend(txs, effMerchants, activeGroups, (tx) => autoCat(tx as TxRow), { netPersonTransfers, incomeTxIds });
   const baseCurrency = getSetting(db, 'base_currency');
 
   const importAccount = new Map(
     (db.prepare('SELECT id, bank, currency FROM imports').all() as { id: number; bank: string; currency: string }[]).map((i) => [i.id, `${i.bank} ${i.currency}`]),
   );
-  return { txs, merchants, categories, ctx, groups, groupOfTx, spend, baseCurrency, ruleCat, netPersonTransfers, incomeTxIds, importAccount };
+  return { txs, merchants, categories, ctx, groups, groupOfTx, spend, baseCurrency, ruleCat, autoCat, netPersonTransfers, countOwnTransfers, incomeTxIds, importAccount };
 }
 
 export type State = ReturnType<typeof loadState>;
@@ -303,7 +309,7 @@ export function transactionsList(state: State, f: TxFilter) {
   const rows = state.txs
     .map((t) => {
       const m = state.merchants.get(t.merchantId);
-      const autoCategoryId = m?.categoryId ?? state.ruleCat(t.merchantId, t.kind);
+      const autoCategoryId = m?.categoryId ?? state.autoCat(t);
       const categoryId = t.categoryOverrideId ?? autoCategoryId;
       const excluded = t.excludedOverride !== null ? t.excludedOverride === 1 : m?.excluded === 1;
       const groupId = state.groupOfTx.get(t.id) ?? null;
@@ -339,7 +345,12 @@ export function transactionsList(state: State, f: TxFilter) {
         /** Could be income: money received, not a move between own accounts. */
         canBeIncome: canBeIncome(t.kind, t.amountMinor),
         /** A move between the user's own accounts: the other side, or the destination marked as an own account. */
-        ownTransfer: t.ownPairId !== null ? ownSide(state, t.ownPairId) : m?.ownAccount === 1 ? { pairId: null, account: m.displayName } : null,
+        ownTransfer:
+          m?.ownAccount === 1
+            ? { pairId: t.ownPairId, account: m.displayName, counted: false }
+            : t.ownPairId !== null
+              ? { ...ownSide(state, t.ownPairId), counted: state.countOwnTransfers }
+              : null,
       };
     })
     .filter(

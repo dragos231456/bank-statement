@@ -15,10 +15,10 @@ export function Import() {
   const input = useRef<HTMLInputElement>(null);
 
   async function upload(files: File[]) {
-    // Excel files go too, so the server can say to save them as CSV.
-    const statements = files.filter((f) => /\.(pdf|csv|txt|xlsx?)$/i.test(f.name));
+    // Excel files go too, so the import can say to save them as CSV; a .json is the user's personal.json.
+    const statements = files.filter((f) => /\.(pdf|csv|txt|xlsx?|json)$/i.test(f.name));
     if (!statements.length) {
-      setError('Choose one or more statements: PDF or CSV files.');
+      setError('Choose one or more statements: PDF or CSV files (and, if you have one, your personal.json).');
       return;
     }
     setBusy(true);
@@ -63,8 +63,8 @@ export function Import() {
         <p className="font-medium">Drop all your statements here at once: PDF or CSV</p>
         <p className="max-w-md text-sm text-ink-2">
           PDFs from Revolut and BCR (George); CSV exports from Revolut or any bank whose CSV names its columns (date, description, amount or debit/credit, currency, balance).
-          The files of one import are added up together; moves between your own accounts are ignored, and a month that is in both a PDF and a CSV counts once.
-          <strong className="mt-2 block font-medium text-ink">Each import starts over: what you imported before, with your changes, is deleted. Nothing is kept after this tab closes.</strong>
+          The files of one import are added up together, and a month that is in both a PDF and a CSV counts once. Add your <code>personal.json</code> to apply your own rules.
+          <strong className="mt-2 block font-medium text-ink">Everything is read here in your browser: nothing is uploaded. Each import starts over, and nothing is kept after this tab closes.</strong>
         </p>
         <button className="btn btn-primary" disabled={busy} onClick={() => input.current?.click()}>
           {busy ? 'Importing…' : 'Choose files'}
@@ -72,7 +72,7 @@ export function Import() {
         <input
           ref={input}
           type="file"
-          accept="application/pdf,.pdf,text/csv,.csv,text/plain,.txt"
+          accept="application/pdf,.pdf,text/csv,.csv,text/plain,.txt,application/json,.json"
           multiple
           hidden
           onChange={(e) => {
@@ -137,6 +137,7 @@ export function Import() {
 
 function ReportCard({ report }: { report: ImportReport }) {
   if (report.error) return <Banner tone="error">{`${report.filename}: ${report.error}`}</Banner>;
+  if (/\.json$/i.test(report.filename)) return <Banner tone="info">{`${report.filename}: your personal rules are applied, here and to the imports after, until this tab closes.`}</Banner>;
   return (
     <Card title={report.filename}>
       <div className="space-y-3 text-sm">
@@ -173,7 +174,7 @@ function ReportCard({ report }: { report: ImportReport }) {
           </div>
         ))}
         {report.ownTransfersFound > 0 && (
-          <p>{report.ownTransfersFound} move(s) between your own accounts found (e.g. topping up one account from another): neither side counts.</p>
+          <p>{report.ownTransfersFound} move(s) between your own accounts found (e.g. topping up one account from another): marked “between your accounts”; switch them off on the Dashboard to leave both sides out.</p>
         )}
         {report.roundTripsFound > 0 && <p>{report.roundTripsFound} round trip(s) found and netted out. Review them under Round trips.</p>}
         {report.fx?.error && <p className="text-bad">{report.fx.error}</p>}

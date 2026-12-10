@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import type { Db } from '../db';
 import { getSetting, setSetting, transaction } from '../db';
 import { fillBaseAmounts, type FxResult } from '../fx/rates';
@@ -8,7 +7,7 @@ import { genericCsv } from './genericCsv';
 import { type CsvParser, revolutCsv } from './revolutCsv';
 import { runDetection } from '../simplify/groups';
 import { runOwnTransferDetection } from '../transfers/ownTransfers';
-import { nameMatcher, personal } from '../personal';
+import { nameMatcher, personalOf } from '../personal';
 import { georgePdf } from './georgePdf';
 import { pdfToLines } from './pdfText';
 import { revolutPdf } from './revolutPdf';
@@ -30,7 +29,7 @@ export async function importFile(db: Db, filename: string, bytes: Uint8Array, fe
 
 export async function importCsv(db: Db, filename: string, bytes: Uint8Array, fetchFn: typeof fetch = fetch): Promise<ImportReport> {
   const report: ImportReport = { filename, error: null, statements: [], roundTripsFound: 0, ownTransfersFound: 0, fx: null };
-  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+  const sha256 = await sha256Hex(bytes);
   let statements: ParsedStatement[];
   try {
     const rows = parseCsv(decodeText(bytes));
@@ -80,7 +79,7 @@ export interface ImportReport {
 export async function importPdf(db: Db, filename: string, bytes: Uint8Array, fetchFn: typeof fetch = fetch): Promise<ImportReport> {
   const report: ImportReport = { filename, error: null, statements: [], roundTripsFound: 0, ownTransfersFound: 0, fx: null };
   // Hash first: pdfjs takes over (detaches) the buffer it is given.
-  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+  const sha256 = await sha256Hex(bytes);
   let statements: ParsedStatement[];
   try {
     const lines = await pdfToLines(bytes);
@@ -117,7 +116,14 @@ export async function importParsed(db: Db, filename: string, sha256: string, sta
 export function fingerprint(currency: string, tx: ParsedTransaction): string {
   if (tx.externalId) return `${currency}:id:${tx.externalId}`;
   const raw = [currency, tx.date, tx.description, tx.amountMinor, tx.balanceAfterMinor ?? ''].join('|') + (tx.occurrence ? `#${tx.occurrence}` : '');
-  return `${currency}:h:${crypto.createHash('sha1').update(raw).digest('hex')}`;
+  // The row itself is the key (it stays in the session's memory, like the row).
+  return `${currency}:row:${raw}`;
+}
+
+/** The file's hash, so the same file isn't imported twice (Web Crypto: the same in the browser and in Node). */
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes.slice());
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 function saveStatement(db: Db, filename: string, sha256: string, st: ParsedStatement): StatementReport {
@@ -230,7 +236,7 @@ export function resolveMerchant(db: Db, tx: Pick<ParsedTransaction, 'description
     if (same && words) return same.id;
   }
   // A new destination starts with the user's personal rules (personal.json); the user can still change it.
-  const p = personal().personal;
+  const p = personalOf(db);
   const own = nameMatcher(p.ownAccounts)(dest.key);
   return Number(
     db

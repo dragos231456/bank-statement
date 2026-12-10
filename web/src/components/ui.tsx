@@ -42,6 +42,22 @@ export function NetTransfersSwitch({ checked, onChange, compact = false }: { che
   );
 }
 
+/** Moves between the user's own imported accounts (e.g. topping up Revolut from BCR): counted like any row, or left out on both ends. */
+export function OwnTransfersSwitch({ checked, onChange, compact = false }: { checked: boolean; onChange: (on: boolean) => void; compact?: boolean }) {
+  return (
+    <label className={`flex cursor-pointer items-start gap-2 ${compact ? 'text-sm' : ''}`}>
+      <input type="checkbox" className="mt-1" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        Count moves between your own accounts
+        <span className="block text-xs text-ink-2">
+          Money you send from one of your imported accounts to another (e.g. topping up Revolut from BCR) shows as “Your other accounts”. Turn off to leave both sides out,
+          so money isn’t counted when it moves and again when you spend it.
+        </span>
+      </span>
+    </label>
+  );
+}
+
 export function Swatch({ category }: { category: Category | undefined }) {
   return <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: categoryColor(category) }} />;
 }

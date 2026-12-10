@@ -160,7 +160,7 @@ describe.skipIf(real.length === 0)('real BCR statements (local only)', () => {
 
   it('stores each file under its own hash, so a second statement of the same account is imported', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spend-george-'));
-    const db = openDb(':memory:');
+    const db = openDb();
     try {
       seedCategories(db);
       const noNetwork = (() => {

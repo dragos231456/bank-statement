@@ -23,7 +23,7 @@ let dir: string;
 let db: Db;
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'spend-test-'));
-  db = openDb(':memory:');
+  db = openDb();
   seedCategories(db);
 });
 afterAll(() => {

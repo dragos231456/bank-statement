@@ -16,6 +16,7 @@ export const DEFAULT_CATEGORIES = [
   { slug: 'cash', name: 'Cash', color: '#868e96' },
   { slug: 'fees', name: 'Fees', color: '#5c7cfa' },
   { slug: 'people', name: 'People (transfers)', color: '#fd7e14' },
+  { slug: 'own-accounts', name: 'Your other accounts', color: '#748ffc' },
   { slug: 'uncategorized', name: 'Uncategorized', color: '#adb5bd' },
 ] as const;
 
@@ -25,7 +26,7 @@ export type CategorySlug = (typeof DEFAULT_CATEGORIES)[number]['slug'];
  * Keyword rules, matched as whole words against the destination key (lowercase, no diacritics).
  * Longer patterns win, so "bolt food" beats "bolt" and "metro de madrid" beats "metro".
  */
-export const BUILTIN_RULES: Record<Exclude<CategorySlug, 'uncategorized' | 'people' | 'cash'>, string[]> = {
+export const BUILTIN_RULES: Record<Exclude<CategorySlug, 'uncategorized' | 'people' | 'cash' | 'own-accounts'>, string[]> = {
   groceries: ['lidl', 'kaufland', 'carrefour', 'carrefour market', 'mega image', 'profi', 'auchan', 'penny', 'metro', 'tesco', 'whole foods market', 'billa', 'spar', 'aldi', 'la doi pasi', 'selgros', 'cora', 'annabella', 'freshful', 'sezamo', 'vilgain', 'mercadona', 'rewe', 'edeka', 'sainsbury', 'co-op', 'waitrose', 'albert heijn', 'delhaize'],
   restaurants: ['burger king', "mcdonald's", 'mcdonalds', 'kfc', 'taco bell', 'pizza hut', 'five guys', 'starbucks', 'costa coffee', 'tucano', 'ted\'s coffee', '5 to go', 'pizza', 'pizzeria', 'restaurant', 'restaurante', 'ristorante', 'bistro', 'cafe', 'caffe', 'coffee', 'coffee house', 'espresso bar', 'bakery', 'patiserie', 'cofetarie', 'trattoria', 'brasserie', 'pub', 'bar', 'grill', 'sushi', 'kebab', 'shaorma', 'burger', 'food truck', 'hawksmoor', 'blank street coffee', 'selecta'],
   delivery: ['bolt food', 'glovo', 'tazz', 'uber eats', 'foodpanda', 'wolt', 'deliveroo', 'just eat', 'takeaway.com'],

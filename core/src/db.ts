@@ -1,6 +1,89 @@
-import { DatabaseSync } from 'node:sqlite';
+import initSqlJs, { type Database, type SqlJsStatic, type SqlValue, type Statement } from 'sql.js';
 
-export type Db = DatabaseSync;
+/**
+ * SQLite compiled to WebAssembly (sql.js): each session is a database in the tab's memory, nothing on disk.
+ * This wrapper offers the small part of node:sqlite's API the app uses (prepare → get/all/run, exec, close).
+ */
+type Param = string | number | null | Uint8Array;
+type Row = Record<string, SqlValue>;
+
+export interface Stmt {
+  get(...params: Param[]): Row | undefined;
+  all(...params: Param[]): Row[];
+  run(...params: Param[]): { changes: number; lastInsertRowid: number };
+}
+
+export interface Db {
+  prepare(sql: string): Stmt;
+  exec(sql: string): void;
+  close(): void;
+}
+
+let SQL: SqlJsStatic | null = null;
+
+/**
+ * Loads SQLite once, before the first openDb. In the browser pass where the .wasm file is served
+ * (Vite: `import url from 'sql.js/dist/sql-wasm-browser.wasm?url'`); in Node it is found next to sql.js.
+ */
+export async function initSqlite(wasmUrl?: string): Promise<void> {
+  SQL ??= await initSqlJs(wasmUrl ? { locateFile: () => wasmUrl } : undefined);
+}
+
+class SqlJsDb implements Db {
+  /** Compiled statements live in WebAssembly memory: compile each SQL text once and free them all on close. */
+  private statements = new Map<string, Statement>();
+  private open = true;
+
+  constructor(private db: Database) {}
+
+  prepare(sql: string): Stmt {
+    const stmt = () => {
+      if (!this.open) throw new Error('The session has ended.');
+      let s = this.statements.get(sql);
+      if (!s) this.statements.set(sql, (s = this.db.prepare(sql)));
+      return s;
+    };
+    const step = <T>(params: Param[], read: (s: Statement) => T): T => {
+      const s = stmt();
+      try {
+        s.bind(params);
+        return read(s);
+      } finally {
+        s.reset();
+      }
+    };
+    return {
+      get: (...params) => step(params, (s) => (s.step() ? (s.getAsObject() as Row) : undefined)),
+      all: (...params) =>
+        step(params, (s) => {
+          const rows: Row[] = [];
+          while (s.step()) rows.push(s.getAsObject() as Row);
+          return rows;
+        }),
+      run: (...params) => {
+        step(params, (s) => {
+          while (s.step());
+        });
+        const changes = this.db.getRowsModified();
+        const id = this.db.exec('SELECT last_insert_rowid()')[0]?.values[0]?.[0];
+        return { changes, lastInsertRowid: Number(id ?? 0) };
+      },
+    };
+  }
+
+  exec(sql: string) {
+    if (!this.open) throw new Error('The session has ended.');
+    this.db.exec(sql);
+  }
+
+  close() {
+    if (!this.open) return;
+    this.open = false;
+    for (const s of this.statements.values()) s.free();
+    this.statements.clear();
+    this.db.close();
+  }
+}
 
 /** Each entry upgrades the schema by one version (PRAGMA user_version). Never edit a shipped entry; append. */
 const MIGRATIONS: string[] = [
@@ -104,10 +187,11 @@ const MIGRATIONS: string[] = [
   `,
 ];
 
-/** Opens a database: ':memory:' for a session (nothing on disk), a file path only in tests. */
-export function openDb(file: string): Db {
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = ON;');
+/** Opens a new, empty session database in memory (call initSqlite first). */
+export function openDb(): Db {
+  if (!SQL) throw new Error('SQLite is not loaded yet (initSqlite).');
+  const db = new SqlJsDb(new SQL.Database());
+  db.exec('PRAGMA foreign_keys = ON;');
   migrate(db);
   return db;
 }

@@ -240,7 +240,7 @@ export function Transactions() {
               {rows.map((t) => {
                 const muted = t.amountMinor > 0 && t.kind !== 'refund';
                 // Top-ups, exchanges, moves between own accounts and income never count, so category and exclusion don't apply.
-                const neverSpending = t.income || t.ownTransfer !== null || t.kind === 'topup' || t.kind === 'exchange' || t.kind === 'internal';
+                const neverSpending = t.income || (t.ownTransfer !== null && !t.ownTransfer.counted) || t.kind === 'topup' || t.kind === 'exchange' || t.kind === 'internal';
                 return (
                   <tr key={t.id} className={muted ? 'text-ink-2' : ''}>
                     <td>
@@ -283,7 +283,7 @@ export function Transactions() {
                     <td className="whitespace-nowrap">{KIND_LABELS[t.kind]}</td>
                     <td>
                       {neverSpending ? (
-                        <span className="text-xs text-ink-2">{t.ownTransfer ? 'Between your accounts' : t.income ? 'Income, not spending' : 'Not spending'}</span>
+                        <span className="text-xs text-ink-2">{t.ownTransfer && !t.ownTransfer.counted ? 'Between your accounts' : t.income ? 'Income, not spending' : 'Not spending'}</span>
                       ) : (
                       <div className="flex items-center gap-2">
                         <Swatch category={catById.get(t.categoryId)} />

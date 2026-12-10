@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../App';
-import { Banner, Card, CategorySelect, NetTransfersSwitch, Swatch, useAsync } from '../components/ui';
+import { Banner, Card, CategorySelect, NetTransfersSwitch, OwnTransfersSwitch, Swatch, useAsync } from '../components/ui';
 import type { Category } from '../types';
 
 const COMMON_CURRENCIES = ['RON', 'EUR', 'USD', 'GBP', 'HUF', 'CHF', 'PLN'];
@@ -65,12 +65,32 @@ export function Settings() {
             <li>Left out of the analytics: {meta.personal.exclude.join(', ') || 'none'}</li>
           </ul>
         ) : (
-          <p className="text-sm text-ink-2">No personal.json found.</p>
+          <p className="text-sm text-ink-2">None loaded in this tab.</p>
         )}
+        <div className="mt-3 flex flex-wrap gap-2">
+          <label className="btn cursor-pointer">
+            {meta.personal.found ? 'Load another personal.json' : 'Load personal.json'}
+            <input
+              type="file"
+              accept="application/json,.json"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) act(() => api.loadPersonal(file), `${file.name} applied: to what is imported now and to every import after, until this tab closes.`);
+              }}
+            />
+          </label>
+          {meta.personal.found && (
+            <button className="btn" onClick={() => act(() => api.clearPersonal(), 'Forgotten: the next import starts without them.')}>
+              Forget them
+            </button>
+          )}
+        </div>
         <p className="mt-2 text-xs text-ink-2">
-          Rules that are yours (your shops’ categories, your employer, your other accounts) go in <code>personal.json</code> in the app’s folder; copy{' '}
-          <code>personal.example.json</code> to start. It applies to every new session, is never written by the app and is never committed to git. Changes here on the
-          page last only for this session.
+          Rules that are yours (your shops’ categories, your employer, your other accounts) go in a <code>personal.json</code> you keep on your computer; start from{' '}
+          <code>personal.example.json</code> in the app’s repository. Drop it in with your statements on the Import page, or load it here. It stays in this tab only: it is
+          never uploaded or saved, so give it again after closing the tab.
         </p>
       </Card>
 
@@ -94,6 +114,14 @@ export function Settings() {
           Comma-separated. Money received whose payer, description or reference contains one of these words is income: shown in the Income card, never counted as
           spending or as money paid back. The simplest way to set income is to choose your employer in the Income card on the Dashboard (“Choose what is income”), or
           to select transactions and press Income.
+        </p>
+      </Card>
+
+      <Card title="Moves between your accounts">
+        <OwnTransfersSwitch checked={meta.countOwnTransfers} onChange={(on) => act(() => api.saveSettings({ countOwnTransfers: on }))} />
+        <p className="mt-2 text-xs text-ink-2">
+          Found by matching money leaving one imported account with the same amount arriving in another within 3 days. Either way every row stays on the Transactions page;
+          exclude single rows there, or a whole destination (e.g. “Revolut”) on the Destinations page. ✕ on a row’s “between your accounts” badge says it isn’t one.
         </p>
       </Card>
 

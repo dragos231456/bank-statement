@@ -1,5 +1,5 @@
 import type { Db } from '../db';
-import { transaction } from '../db';
+import { getSetting, transaction } from '../db';
 import type { TxDetails, TxKind } from '../import/types';
 import { normalizeText, sameName } from '../merchants/normalize';
 
@@ -82,6 +82,14 @@ export function pairOwnTransfers(txs: OwnTx[], taken: Set<number> = new Set()): 
     pairs.push([c.out.id, c.inn.id]);
   }
   return pairs;
+}
+
+/**
+ * Whether moves between the user's own accounts count like any other row (the default: everything in the
+ * statements is there, and the user excludes what they want) or are left out on both ends.
+ */
+export function ownTransfersCounted(db: Db): boolean {
+  return getSetting(db, 'count_own_transfers') !== '0';
 }
 
 /** Finds new pairs among everything imported and stores them on both rows. Returns how many. */

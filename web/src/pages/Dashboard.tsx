@@ -5,7 +5,7 @@ import { CategoryDonut } from '../components/charts/CategoryDonut';
 import { IncomeCard } from '../components/charts/IncomeCard';
 import { MonthlyBars } from '../components/charts/MonthlyBars';
 import { OTHER, seriesFor, seriesIdOf } from '../components/charts/series';
-import { Banner, Card, NetTransfersSwitch, PeriodPicker, Swatch, useAsync } from '../components/ui';
+import { Banner, Card, NetTransfersSwitch, OwnTransfersSwitch, PeriodPicker, Swatch, useAsync } from '../components/ui';
 import { money, shortDate } from '../format';
 import type { Analytics } from '../types';
 
@@ -20,6 +20,11 @@ export function Dashboard() {
 
   async function setNetting(on: boolean) {
     await api.saveSettings({ netPersonTransfers: on });
+    changed();
+  }
+
+  async function setOwnTransfers(on: boolean) {
+    await api.saveSettings({ countOwnTransfers: on });
     changed();
   }
 
@@ -56,10 +61,11 @@ export function Dashboard() {
 
       {a && (
         <>
-          <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
             <Hero a={a} />
-            <div className="max-w-sm">
+            <div className="max-w-sm space-y-2">
               <NetTransfersSwitch compact checked={meta.netPersonTransfers} onChange={setNetting} />
+              <OwnTransfersSwitch compact checked={meta.countOwnTransfers} onChange={setOwnTransfers} />
             </div>
           </div>
           <div className="grid gap-6 lg:grid-cols-5">

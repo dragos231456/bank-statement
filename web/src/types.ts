@@ -20,10 +20,12 @@ export interface Meta {
   roundTripWindowDays: number;
   /** Global switch: money received from people is subtracted from spending. */
   netPersonTransfers: boolean;
+  /** Moves between the user's own accounts count like any row (true) or are left out on both ends. */
+  countOwnTransfers: boolean;
   /** Words that mark money received as income (e.g. "salary"). */
   incomeKeywords: string[];
-  /** The user's own rules file (personal.json, git-ignored), applied to every session. */
-  personal: { found: boolean; error: string | null; categoryWords: number; incomeSources: string[]; ownAccounts: string[]; exclude: string[] };
+  /** The user's own rules (a personal.json they loaded in this tab), applied to every import after. */
+  personal: { found: boolean; fileName: string | null; error: string | null; categoryWords: number; incomeSources: string[]; ownAccounts: string[]; exclude: string[] };
   transactions: number;
   firstDate: string | null;
   lastDate: string | null;
@@ -98,7 +100,8 @@ export interface Transaction {
   /** Money received that could be income. */
   canBeIncome: boolean;
   /** A move between the user's own accounts: the other side's account (pairId null when the destination is marked as an own account). */
-  ownTransfer: { pairId: number | null; account: string } | null;
+  /** A move between the user's own accounts; `counted` unless the switch is off or the destination is marked as their account. */
+  ownTransfer: { pairId: number | null; account: string; counted: boolean } | null;
 }
 
 export interface Merchant {
