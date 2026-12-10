@@ -5,7 +5,7 @@ A personal app for one user. It reads Revolut and BCR (George) PDF statements an
 ## Decisions the user made (don't change without asking)
 
 - **Everything runs in the browser and is session-only; nothing is uploaded or kept.** There is no server (since Dec 2026; it used to be a local Fastify server). Statements are read in the tab (`File.arrayBuffer`), parsed there (pdfjs in a worker) and kept in a SQLite database compiled to WebAssembly (sql.js) in the tab's memory (`core/src/session.ts`, `core/src/db.ts`). Closing or reloading the tab ends the session, data and all (a page restored from the back/forward cache reloads). **Starting an import is a new session**: `importFiles` drops the previous data, settings and corrections first, so all statements must be imported in one go. No smart sessions: no restore, no persistence, nothing in localStorage except the theme.
-- **The page may only talk to itself and the exchange-rate API**: `vercel.json` sends a Content-Security-Policy (`connect-src 'self' https://api.frankfurter.dev`, no inline scripts, `wasm-unsafe-eval` for SQLite) and `vite preview` (`npm start`) sends the same headers, read from `vercel.json`. Keep it that strict; the theme script is a file (`web/public/theme.js`) for that reason.
+- **The page may only talk to itself and the exchange-rate API**: the build writes a Content-Security-Policy `<meta>` tag first in the page's `<head>` (`CONTENT_SECURITY_POLICY` in `web/vite.config.ts`: `connect-src 'self' https://api.frankfurter.dev`, no inline scripts, `wasm-unsafe-eval` for SQLite), so it holds on any host without relying on its header settings (Vercel did not apply `vercel.json` in Dec 2026). `vercel.json` adds what a meta tag can't (X-Frame-Options, nosniff, …) when honored. Keep the policy that strict; the theme script is a file (`web/public/theme.js`) for that reason. Dev (`npm run dev`) has no policy, since React's refresh script is inline.
 - **Nothing personal goes into the repo.** `.gitignore` covers statements in every format (pdf, csv, xls…), `samples/`, `data/`, databases, screenshots, `personal.json` and `core/test/private/` (the fixture made from a real statement). Tests and docs use made-up names and no real figures.
 - **Input is PDF statements (Revolut, BCR George) or CSV exports.** Every imported statement is aggregated; there is no per-bank view. `importFile` tells them apart by content (`%PDF`). Other PDF layouts plug in as a `StatementParser` (`PARSERS`), CSV layouts as a `CsvParser` (`CSV_PARSERS`), both in `importer.ts`. Excel files are refused with "save as CSV".
 - **The app is generic; the user's own rules live in a `personal.json` they keep themselves** (git-ignored at the repo root; `personal.example.json` is the tracked template; `core/src/personal.ts`). A static site can't read their disk, so they drop it in with the statements on the Import page or load it in Settings; it stays in the tab's memory only (applied to the current data and every import after, until the tab closes) and is stored in the session database as the `personal` setting, so the importer reads it from there. It holds `categories` (category slug or name → words, seeded as 'user' rules), `incomeSources`, `ownAccounts`, `exclude` (name words, applied to existing and new destinations), `netPersonTransfers`, `countOwnTransfers` and `mainCurrency`. Built-in rules hold only well-known brands and generic words, never local businesses.
@@ -68,7 +68,7 @@ A personal app for one user. It reads Revolut and BCR (George) PDF statements an
 ```
 npm start          # build, then serve it on :5180 with the production security headers and open the browser (start.cmd does the same)
 npm run dev        # Vite dev server on :5174 (no CSP in dev: React's refresh script is inline)
-npm run build      # static site in web/dist (what Vercel serves)
+npm run build      # static site in dist/ at the repo root (what Vercel serves; its default for Vite)
 npm test           # vitest (core/test), with the same sql.js as the browser
 npm run typecheck  # tsc for core and web (web also checks that core uses no Node API)
 npm run dump-pdf -- ../samples/x.pdf          # positioned text lines of a PDF (parser work)
@@ -78,7 +78,7 @@ npx vite preview --port 5181 --strictPort     # (in web/, after a build) a secon
 
 ## Deploying (Vercel)
 
-Import the repository in Vercel with the root directory left at the repo root: `vercel.json` sets `npm ci`, `npm run build` and the output `web/dist`, plus the security headers. No environment variables, no server, no functions. Routes are hash routes (`#/…`), so no rewrites are needed.
+Import the repository in Vercel with the root directory left at the repo root (framework Vite or Other). The build is `npm run build` and the output `dist/` at the repo root, which are Vercel's defaults for Vite, and `vercel.json` says the same; nothing else needs setting. No environment variables, no server, no functions. Routes are hash routes (`#/…`), so no rewrites are needed. Vercel's build may not see the repo's `vercel.json` (it saw a rewritten one in Dec 2026), so the build must not depend on reading it.
 
 ## Layout
 
