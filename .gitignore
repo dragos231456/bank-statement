@@ -1,0 +1,54 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.log
+
+# ---------------------------------------------------------------------------
+# Personal financial data: never commit any of it.
+# ---------------------------------------------------------------------------
+
+# Statements, in any format, anywhere in the repo
+*.pdf
+*.csv
+*.tsv
+*.txt
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.ofx
+*.qfx
+*.qif
+*.mt940
+*.sta
+*.camt
+*.xml
+
+# Folders for statements and anything made from them
+samples/
+statements/
+data/
+exports/
+server/test/private/
+
+# Databases (the app keeps nothing on disk any more, but old copies may exist)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+
+# Screenshots of the app show amounts and names
+*.png
+*.jpg
+*.jpeg
+*.webp
+
+# Your own rules (categories, employer, accounts): personal.example.json shows the format
+personal.json
+
+# Secrets and local notes
+.env
+.env.*
+CLAUDE.local.md
+.claude/settings.local.json

@@ -1,0 +1,11 @@
+{
+  "categories": {
+    "restaurants": ["Corner Bistro", "Pizzeria Example"],
+    "bills": ["Building Association"],
+    "personal-care": ["My Hair Salon"]
+  },
+  "incomeSources": ["your employer"],
+  "ownAccounts": ["savings bank"],
+  "exclude": ["broker name"],
+  "netPersonTransfers": false
+}

@@ -1,0 +1,19 @@
+{
+  "name": "spend-analytics",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "start": "npm run build -w web && npm run start -w server",
+    "dev": "concurrently -n server,web -c yellow,cyan \"npm run dev -w server\" \"npm run dev -w web\"",
+    "test": "npm test -w server",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "dump-pdf": "npm run dump-pdf -w server --"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
